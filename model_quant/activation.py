@@ -8,13 +8,23 @@ class ConvPReLU(nn.Module):
         super(ConvPReLU, self).__init__()
 
         self.conv_linear = nn.Conv2d(
-            channels, channels, kernel_size=1, stride=1,
-            padding=0, bias=False, groups=channels
+            channels,
+            channels,
+            kernel_size=1,
+            stride=1,
+            padding=0,
+            bias=False,
+            groups=channels,
         )
 
         self.conv_relu = nn.Conv2d(
-            channels, channels, kernel_size=1, stride=1,
-            padding=0, bias=False, groups=channels
+            channels,
+            channels,
+            kernel_size=1,
+            stride=1,
+            padding=0,
+            bias=False,
+            groups=channels,
         )
 
         with torch.no_grad():

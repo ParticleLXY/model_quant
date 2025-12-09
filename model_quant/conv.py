@@ -13,7 +13,7 @@ class IdentityConv2d(nn.Module):
             kernel_size=1,
             stride=1,
             padding=0,
-            bias=False
+            bias=False,
         )
         nn.init.dirac_(self.conv.weight)
         self.conv.weight.requires_grad = False
@@ -22,7 +22,7 @@ class IdentityConv2d(nn.Module):
         return self.conv(x)
 
 
-class ConvTranspose2dViaConv(nn.Module):
+class ConvTranspose2d(nn.Module):
     def __init__(
         self,
         in_channels,
@@ -31,30 +31,30 @@ class ConvTranspose2dViaConv(nn.Module):
         stride=1,
         padding=0,
         output_padding=0,
-        bias=True
+        dilation=1,
+        groups=1,
+        bias=True,
     ):
         super().__init__()
-        self.in_channels = in_channels
-        self.out_channels = out_channels
-        self.kernel_size = (kernel_size, kernel_size) if isinstance(kernel_size, int) else kernel_size
+        self.kernel_size = (
+            (kernel_size, kernel_size) if isinstance(kernel_size, int) else kernel_size
+        )
         self.stride = (stride, stride) if isinstance(stride, int) else stride
         self.padding = (padding, padding) if isinstance(padding, int) else padding
-        self.output_padding = (output_padding, output_padding) if isinstance(output_padding, int) else output_padding
-        self.weight = nn.Parameter(torch.Tensor(
-            in_channels, out_channels, self.kernel_size[0], self.kernel_size[1]
-        ))
-        if bias:
-            self.bias = nn.Parameter(torch.Tensor(out_channels))
-        else:
-            self.register_parameter('bias', None)
-        self.reset_parameters()
-
-    def reset_parameters(self):
-        nn.init.kaiming_uniform_(self.weight, a=5**0.5)
-        if self.bias is not None:
-            fan_in, _ = nn.init._calculate_fan_in_and_fan_out(self.weight)
-            bound = 1 / (fan_in**0.5)
-            nn.init.uniform_(self.bias, -bound, bound)
+        self.output_padding = (
+            (output_padding, output_padding)
+            if isinstance(output_padding, int)
+            else output_padding
+        )
+        self.conv = nn.Conv2d(
+            in_channels,
+            out_channels,
+            kernel_size=self.kernel_size,
+            stride=(1, 1),
+            bias=bias,
+            dilation=dilation,
+            groups=groups,
+        )
 
     def forward(self, x):
         n, c, h, w = x.shape
@@ -69,9 +69,8 @@ class ConvTranspose2dViaConv(nn.Module):
             x_dilated = torch.zeros(
                 (n, c, h_dilated, w_dilated),
                 device=x.device,
-                dtype=x.dtype
+                dtype=x.dtype,
             )
-
             x_dilated[:, :, ::s_h, ::s_w] = x
         else:
             x_dilated = x
@@ -82,8 +81,5 @@ class ConvTranspose2dViaConv(nn.Module):
         pad_right = k_w - 1 - p_w + op_w
 
         x_padded = F.pad(x_dilated, (pad_left, pad_right, pad_top, pad_bottom))
-
-        weight_conv = self.weight.permute(1, 0, 2, 3)
-        weight_conv = torch.flip(weight_conv, [2, 3])
-        out = F.conv2d(x_padded, weight_conv, self.bias, stride=1)
+        out = self.conv(x_padded)
         return out
